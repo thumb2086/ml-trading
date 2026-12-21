@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML 交易系統 · 專案架構</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --border: #30363d; --text: #e6edf3;
+    --muted: #8b949e; --green: #3fb950; --red: #f85149; --blue: #58a6ff;
+    --orange: #d29922; --purple: #bc8cff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font-family: "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif; line-height: 1.6; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 32px 24px 80px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  h1 .sub { color: var(--muted); font-weight: 400; font-size: 16px; }
+  h2 { font-size: 20px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  h3 { font-size: 15px; margin: 18px 0 8px; color: var(--blue); }
+  p { margin: 8px 0; }
+  .muted { color: var(--muted); }
+  .grid { display: grid; gap: 12px; }
+  .g2 { grid-template-columns: repeat(2, 1fr); }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+  @media (max-width: 800px) { .g2, .g3, .g4 { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .card .t { font-weight: 600; margin-bottom: 4px; }
+  .card .d { color: var(--muted); font-size: 13px; }
+  .num { font-size: 22px; font-weight: 700; }
+  .pos { color: var(--green); } .neg { color: var(--red); } .warn { color: var(--orange); }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 10px 0; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  td.r, th.r { text-align: right; }
+  code { background: #1f2630; border-radius: 5px; padding: 1px 6px; font-size: 12.5px;
+         font-family: Consolas, monospace; color: #79c0ff; }
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0; }
+  .flow .box { background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+               padding: 10px 14px; font-size: 13.5px; }
+  .flow .box b { display: block; font-size: 14px; }
+  .flow .box small { color: var(--muted); }
+  .flow .arr { color: var(--muted); font-size: 18px; }
+  .tag { display: inline-block; font-size: 11.5px; border-radius: 20px; padding: 1px 9px;
+         border: 1px solid var(--border); color: var(--muted); margin-right: 4px; }
+  .tag.g { color: var(--green); border-color: #238636; }
+  .tag.b { color: var(--blue); border-color: #1f6feb; }
+  .tag.p { color: var(--purple); border-color: #8957e5; }
+  .tag.o { color: var(--orange); border-color: #9e6a03; }
+  .note { border-left: 3px solid var(--orange); background: #1c1a12; padding: 10px 14px;
+          border-radius: 6px; font-size: 13.5px; margin: 12px 0; }
+  .ok { border-left: 3px solid var(--green); background: #10231a; padding: 10px 14px;
+        border-radius: 6px; font-size: 13.5px; margin: 12px 0; }
+  ul { margin: 6px 0 6px 18px; padding: 0; } li { margin: 3px 0; }
+  .kbd { font-family: Consolas, monospace; background: #1f2630; padding: 1px 6px; border-radius: 5px; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>ML 交易系統 <span class="sub">· 專案架構總覽 · 2026-12-17</span></h1>
+  <p class="muted">決策模型（LightGBM）方向判斷 ＋ 規則化風控 ＋ 獨立資金層 ＋ 三層自動進化。
+  防作弊原則：任何預測都只用「當下之前」的資料，評估永遠發生在模型誕生之後。</p>
+
+  <h2>1. 整體資料流</h2>
+  <div class="flow">
+    <div class="box"><b>市場資料</b><small>幣安 1h K 線 23 幣<br>資金費率 · 恐慌貪婪<br>HL 官方 K 線 API</small></div>
+    <span class="arr">→</span>
+    <div class="box"><b>特徵工程</b><small>技術面 17 · 橫截面 10<br>市場寬度 · 離散度<br>資金費率 · 情緒</small></div>
+    <span class="arr">→</span>
+    <div class="box"><b>LightGBM 三分類</b><small>down / neutral / up<br>72h 標籤＋purge<br>每幣獨立模型</small></div>
+    <span class="arr">→</span>
+    <div class="box"><b>交易決策</b><small>多空規則 · 門檻<br>SL/TP/機率出場/72h<br>200h 均線濾網</small></div>
+    <span class="arr">→</span>
+    <div class="box"><b>資金層</b><small>0.5% 風險預算<br>回撤分級降倉<br>3x · 10 倉 · 75% 上限</small></div>
+  </div>
+
+  <h2>2. 模型層</h2>
+  <div class="grid g3">
+    <div class="card"><div class="t">標籤（學什麼）</div><div class="d">未來 72 小時報酬：&gt;+0.8% 記為「漲」、&lt;-0.8% 記為「跌」、其餘「盤整」。切點前保留 72 小時 purge，標籤絕不跨進測試期。</div></div>
+    <div class="card"><div class="t">特徵（看什麼）</div><div class="d">技術面：RSI、MFI、ROC、ADX、ATR%、EMA 偏離、量比、多週期報酬/波動、高低距離。多面向：資金費率與 z 值、恐慌貪婪、市場寬度、橫截面離散度、跨幣排名。</div></div>
+    <div class="card"><div class="t">訓練（怎麼更新）</div><div class="d">每幣一個 LightGBM，只用該幣自己的過去；實跑每日重訓、回測 walk-forward 每週重訓。模型輸出三類機率，進場靠機率門檻。</div></div>
+  </div>
+
+  <h2>3. 交易規則（CHAMPION）</h2>
+  <div class="grid g2">
+    <div class="card">
+      <div class="t">進出場</div>
+      <ul>
+        <li>做空：p<sub>down</sub> ≥ 0.55 且價格 &lt; 200h 均線</li>
+        <li>做多：p<sub>up</sub> ≥ 0.55 且價格 &gt; 200h 均線</li>
+        <li>出場：停損 5% / 停利 8% / 機率翻轉 &lt;0.4 / 最長 72h</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="t">資金層（獨立模組）</div>
+      <ul>
+        <li>單筆風險 0.5% 權益 × 回撤分級（5% 半倉、10% ¼、20% 暫停）</li>
+        <li>槓桿 3x（回撤 10% 降到 1x）；單筆保證金 ≤25%</li>
+        <li>最多 10 倉；總保證金 ≤75%；MaxDrawdown 熔斷</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>4. 目前最強（防作弊協定下的數字）</h2>
+  <div class="grid g4">
+    <div class="card"><div class="d">CHAMPION 回測（3 窗口平均）</div><div class="num pos">+204.6%</div><div class="d">月化 20.4% · 最差窗口 +26.5%</div></div>
+    <div class="card"><div class="d">v17 挑戰者回測</div><div class="num pos">+513.1%</div><div class="d">月化 35.3% · 最差窗口 +277.2%</div></div>
+    <div class="card"><div class="d">最近一年（v17 / CHAMPION）</div><div class="num pos">+3,864% / +1,455%</div><div class="d">回撤 19.4% / 20.0%</div></div>
+    <div class="card"><div class="d">紙上實跑 CHAMPION</div><div class="num pos">+1.6%</div><div class="d">19 筆 · 勝率 57.9%（約兩天）</div></div>
+  </div>
+  <div class="note">誠實限制：最近一年是空頭大年（BTC -47.5%），四位數報酬率不可外推；常態窗口是 +6~26%/半年。所有數字皆為回測或紙上，非真錢實績。</div>
+
+  <h2>5. 三層自動化（永動迴圈）</h2>
+  <table>
+    <tr><th>層</th><th>任務</th><th>頻率</th><th>做什麼</th></tr>
+    <tr><td><span class="tag g">1</span></td><td><code>ml_live.py</code> 冠軍引擎</td><td>每小時 :05</td><td>CHAMPION 正式紙上帳戶交易、管理持倉、資金分級</td></tr>
+    <tr><td><span class="tag b">2</span></td><td><code>ml_lab.py</code> 紙上比賽</td><td>每小時 :20</td><td>15+ 變體並行交易；30 筆後汰弱留強，冠軍變異補位</td></tr>
+    <tr><td><span class="tag p">3</span></td><td><code>ml_evolve_bt.py</code> 回測進化</td><td>每 8 小時 :15</td><td>120 個新變異全數回測 → 超過最強者 5pp 且最差窗口為正 → top 3 晉級；&lt;20% 退役</td></tr>
+  </table>
+  <p class="muted">晉級機制：回測只是入場券。變體要在<b>紙上實跑 30+ 筆</b>證明自己，才會被考慮升級為新 CHAMPION。</p>
+
+  <h2>6. 防作弊協定（所有實驗共守）</h2>
+  <div class="grid g2">
+    <div class="card"><div class="t">時間隔離</div><div class="d">訓練資料一律在測試切點之前；72h 標籤 + purge；實跑只使用變體誕生後的資料。</div></div>
+    <div class="card"><div class="t">幣種隔離</div><div class="d">測試幣（17 個）完全不出現在訓練集中；訓練幣（6 個）性質混雜以利通用。</div></div>
+    <div class="card"><div class="t">參數選擇</div><div class="d">只在訓練期內部驗證段選擇；多窗口一致（≥2/3）才算數。</div></div>
+    <div class="card"><div class="t">橫截面特徵</div><div class="d">同時間跨幣排名只用當下可得資訊，推論時同樣拿得到，不是未來資料。</div></div>
+  </div>
+
+  <h2>7. 檔案地圖（<code>C:\ml-trading-work\</code>）</h2>
+  <table>
+    <tr><th>檔案</th><th>作用</th></tr>
+    <tr><td><code>ML_TRADING_REPORT.md</code></td><td>完整實驗報告（所有回測、變體、限制）</td></tr>
+    <tr><td><code>ML_ARCHITECTURE.html</code></td><td>本頁：架構總覽</td></tr>
+    <tr><td><code>ml_live.py</code></td><td>CHAMPION 紙上交易引擎（每小時 :05）</td></tr>
+    <tr><td><code>ml_lab.py</code></td><td>進化實驗室：多變體紙上比賽（每小時 :20）</td></tr>
+    <tr><td><code>ml_evolve_bt.py</code></td><td>回測驅動進化：120 變異 → top 3 晉級（每 8 小時）</td></tr>
+    <tr><td><code>ml_sieve.py</code></td><td>回測篩選器：270 組態排名</td></tr>
+    <tr><td><code>cross_coin.py / cross_coin2.py</code></td><td>跨幣種通用性實驗（A~G 變體）</td></tr>
+    <tr><td><code>ml_engine.py</code></td><td>合併帳戶模擬器（資金層、多空、掃描模式）</td></tr>
+    <tr><td><code>capital_manager.py</code>（在 freqtrade 策略目錄）</td><td>資金調節層：風險預算、回撤分級、槓桿分級</td></tr>
+    <tr><td><code>freqtrade\user_data\</code></td><td>Freqtrade/FreqAI 安裝、設定檔、歷史資料、FT-Vn 策略家族</td></tr>
+    <tr><td><code>ml_lab\variants.json · state_*.json</code></td><td>變體設定與各自紙上帳戶</td></tr>
+    <tr><td><code>ml_live\state.json · round.log</code></td><td>CHAMPION 帳戶狀態與每小時日誌</td></tr>
+  </table>
+
+  <h2>8. 誠實的限制</h2>
+  <ul>
+    <li>回測 ≠ 實績：滑價、流動性、資金費率會侵蝕期望。</li>
+    <li>參數選擇偏差：經過數百組掃描，最好那組可能高估（已用高原區、多窗口、最差窗口排序緩解）。</li>
+    <li>窗口相依：+3,864% 是空頭年；平淡市只有 +6~26%/半年。</li>
+    <li>統計強度有限：每筆期望 0.2~0.7% 的數千筆交易標準誤約 ±0.05%。</li>
+    <li>無資金帳戶：Vest 已終止、Hyperliquid 只剩零頭，目前只能紙上實跑。</li>
+  </ul>
+
+  <div class="ok">下一步：v17 在紙上累積到 30 筆（還差 ~13 筆）若維持領先 → 升為新 CHAMPION；每 8 小時回測進化產出新一代候選。</div>
+
+</div>
+</body>
+</html>
